@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\ego\bin'
 $helper = Join-Path $PSScriptRoot 'path-helper.ps1'
 if (Test-Path $helper) {

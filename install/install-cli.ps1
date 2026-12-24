@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'ego.exe'
 if (-not (Test-Path $source)) { $source = Join-Path $PSScriptRoot '..\dist\ego.exe' }
 if (-not (Test-Path $source)) {
