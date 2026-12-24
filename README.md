@@ -95,11 +95,64 @@ exe 不依赖项目目录，可复制到任意位置（例如 `%USERPROFILE%\.lo
 注意：注入后原 `node.exe` 的数字签名失效，产物未签名，Windows SmartScreen 可能提示；
 如需分发可自行用代码签名证书签名。
 
+## 多服务商接入（OpenAI / Anthropic Claude / DeepSeek / 自定义）
+
+内核按 **服务商预设（provider）+ 接口协议（apiFormat）** 两层工作：
+
+| provider | 协议 | 默认 Base URL | 默认模型 | API Key 环境变量 |
+|---|---|---|---|---|
+| `deepseek`（默认） | openai | `https://api.deepseek.com/v1` | `deepseek-flash` | `DEEPSEEK_API_KEY` |
+| `openai` | openai | `https://api.openai.com/v1` | `gpt-4.1`（按账号可用模型修改） | `OPENAI_API_KEY` |
+| `anthropic` | anthropic | `https://api.anthropic.com` | `claude-sonnet-5-6` | `ANTHROPIC_API_KEY` |
+| `openrouter` | openai | `https://openrouter.ai/api/v1` | `openai/gpt-4.1` | `OPENROUTER_API_KEY` |
+| `custom` | 用 `--api-format` 指定 | 需 `--base-url` | 需 `--model` | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` |
+
+- **openai 协议**：`POST {baseURL}/chat/completions`，`Authorization: Bearer`，工具走 `tools / tool_calls / tool` 字段（兼容 OpenAI、DeepSeek、OpenRouter、Ollama、vLLM 及各类中转网关）。
+- **anthropic 协议**：`POST {baseURL}/v1/messages`，`x-api-key` + `anthropic-version: 2023-06-01`；系统提示提取到顶层 `system`，内部消息自动转换为 `tool_use` / `tool_result` 内容块，Anthropic 的 `cache_read_input_tokens` 计入缓存命中统计。
+- API Key 解析顺序：`--api-key` > `EGO_API_KEY` > 服务商环境变量 > `~/.ego/config.json`。
+
+```bash
+# OpenAI
+export OPENAI_API_KEY=sk-...
+ego --provider openai --model gpt-4.1 "任务"
+
+# Anthropic Claude
+export ANTHROPIC_API_KEY=sk-ant-...
+ego --provider anthropic "任务"
+
+# OpenRouter
+export OPENROUTER_API_KEY=sk-or-...
+ego --provider openrouter --model openai/gpt-4.1 "任务"
+
+# 任意 OpenAI 兼容端点（Ollama / vLLM / 代理）
+ego --provider custom --base-url http://127.0.0.1:11434/v1 --model qwen3-coder "任务"
+
+# 任意 Anthropic 兼容端点（例如 DeepSeek 的 Anthropic 兼容接口）
+ego --provider custom --api-format anthropic \
+    --base-url https://api.deepseek.com/anthropic --model deepseek-flash "任务"
+```
+
+`~/.ego/config.json` 示例：
+
+```json
+{
+  "provider": "anthropic",
+  "apiFormat": "anthropic",
+  "baseURL": "https://api.anthropic.com",
+  "model": "claude-sonnet-5-6",
+  "apiKey": "sk-ant-..."
+}
+```
+
+桌面客户端：设置弹窗选择「服务商」会自动填入对应接口协议 / Base URL / 模型，也可手动修改；状态栏显示 `服务商 · 模型`。
+
 ## 命令行选项
 
 ```
---model <name>               默认 deepseek-flash
---base-url <url>             默认 https://api.deepseek.com/v1（任意 OpenAI 兼容 /chat/completions 端点）
+--provider <name>            deepseek | openai | anthropic | openrouter | custom（默认 deepseek）
+--api-format <format>        openai | anthropic（默认跟随服务商预设）
+--model <name>               默认跟随服务商预设
+--base-url <url>             默认跟随服务商预设
 --api-key <key>              建议改用环境变量
 --max-turns <n>              单任务最多模型轮次，默认 60
 --context-budget <tokens>    估算超阈值触发压缩，默认 150000
@@ -115,10 +168,11 @@ exe 不依赖项目目录，可复制到任意位置（例如 `%USERPROFILE%\.lo
 doctor [--ping]              查看配置 / 测试 API
 ```
 
-环境变量：`EGO_API_KEY`（或 `DEEPSEEK_API_KEY`）、`EGO_MODEL`、`EGO_BASE_URL`、`EGO_MAX_TURNS`、
+环境变量：`EGO_API_KEY`（或 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY`）、
+`EGO_PROVIDER`、`EGO_API_FORMAT`、`EGO_MODEL`、`EGO_BASE_URL`、`EGO_MAX_TURNS`、
 `EGO_CONTEXT_BUDGET`、`EGO_BASH_TIMEOUT`、`EGO_MAX_OUTPUT_CHARS`、`EGO_SESSION_DIR`、`EGO_OUTPUT_DIR`、
 `EGO_SHELL`、`EGO_HOME`。
-配置文件：`~/.ego/config.json`，键名与默认配置一致（`baseURL`、`model`、`apiKey`、`maxTurns`、
+配置文件：`~/.ego/config.json`，键名与默认配置一致（`provider`、`apiFormat`、`baseURL`、`model`、`apiKey`、`maxTurns`、
 `contextBudgetTokens`、`bashTimeoutS`、`maxOutputChars` 等）。
 优先级：默认值 < 配置文件 < 环境变量 < 命令行参数。
 

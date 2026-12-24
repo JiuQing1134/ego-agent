@@ -15,7 +15,7 @@
 | 主编辑区         | 标签页（未保存圆点、关闭确认、Ctrl+S 保存）+ CodeMirror 6 编辑器（JS/TS/JSON/Markdown/Rust 语法高亮，VS Code 配色）                          |
 | Agent 对话（右） | 用户气泡、工具卡片（运行中转圈 → ✓ 耗时 / ✗ ERROR，点击展开完整输出）、Markdown 回答（代码块带复制）、验证闸门/压缩提示、停止按钮、新会话 |
 | 状态栏           | 工作区路径、Agent 状态指示灯、模型、token ↑↓、缓存命中率、会话 ID                                                                          |
-| 设置弹窗         | 模型、API Base URL、API Key（只落盘本机 userData，不写入会话日志）                                                                           |
+| 设置弹窗         | 服务商（DeepSeek / OpenAI / Anthropic Claude / OpenRouter / 自定义）、接口协议（OpenAI 兼容 / Anthropic Messages）、模型、Base URL、API Key；切换服务商自动填充预设，Key 仅落盘本机 userData |
 
 ## 启动
 

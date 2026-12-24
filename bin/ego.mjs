@@ -17,9 +17,11 @@ Usage:
   ego doctor [--ping]          Show config and environment; --ping tests the API
 
 Options:
-  --model <name>               Model name (default: deepseek-flash)
-  --base-url <url>             OpenAI-compatible base URL (default: https://api.deepseek.com/v1)
-  --api-key <key>              API key (prefer EGO_API_KEY / DEEPSEEK_API_KEY env)
+  --provider <name>            deepseek | openai | anthropic | openrouter | custom (default: deepseek)
+  --api-format <format>        openai | anthropic (default from provider preset)
+  --model <name>               Model name (default from provider preset)
+  --base-url <url>             API base URL (default from provider preset)
+  --api-key <key>              API key (prefer EGO_API_KEY / provider-specific env)
   --max-turns <n>              Max model turns per task (default: 60)
   --context-budget <tokens>    Compact history above this estimate (default: 150000)
   --keep-recent <n>            Messages kept verbatim after compaction (default: 8)
@@ -35,10 +37,11 @@ Options:
   -h, --help                   Show this help
   -v, --version                Show version
 
-Environment: EGO_API_KEY (or DEEPSEEK_API_KEY), EGO_MODEL, EGO_BASE_URL,
-EGO_MAX_TURNS, EGO_CONTEXT_BUDGET, EGO_BASH_TIMEOUT, EGO_MAX_OUTPUT_CHARS,
-EGO_SESSION_DIR, EGO_OUTPUT_DIR, EGO_SHELL, EGO_HOME.
-Config file: ~/.ego/config.json (same keys as the environment names, lower camelCase).
+Environment: EGO_API_KEY (or provider-specific: DEEPSEEK_API_KEY / OPENAI_API_KEY /
+ANTHROPIC_API_KEY / OPENROUTER_API_KEY), EGO_PROVIDER, EGO_API_FORMAT, EGO_MODEL,
+EGO_BASE_URL, EGO_MAX_TURNS, EGO_CONTEXT_BUDGET, EGO_BASH_TIMEOUT,
+EGO_MAX_OUTPUT_CHARS, EGO_SESSION_DIR, EGO_OUTPUT_DIR, EGO_SHELL, EGO_HOME.
+Config file: ~/.ego/config.json (keys: provider, apiFormat, baseURL, model, apiKey, ...).
 `;
 
 function fail(msg) {
@@ -49,6 +52,8 @@ function fail(msg) {
 function parseArgv(argv) {
   const opts = { _: [] };
   const valueFlags = new Map([
+    ['--provider', 'provider'],
+    ['--api-format', 'apiFormat'],
     ['--model', 'model'],
     ['--base-url', 'baseUrl'],
     ['--api-key', 'apiKey'],
@@ -111,6 +116,8 @@ function parseArgv(argv) {
 
 function makeConfig(opts) {
   const flags = {};
+  if (opts.provider !== undefined) flags.provider = opts.provider;
+  if (opts.apiFormat !== undefined) flags.apiFormat = opts.apiFormat;
   if (opts.model !== undefined) flags.model = opts.model;
   if (opts.baseUrl !== undefined) flags.baseURL = opts.baseUrl;
   if (opts.apiKey !== undefined) flags.apiKey = opts.apiKey;
@@ -291,6 +298,7 @@ async function runDoctor(cfg, opts) {
     `ego ${VERSION}`,
     `node ${process.version} (${process.platform} ${process.arch})`,
     `workspace: ${cwd}`,
+    `provider: ${cfg.provider} (${cfg.providerLabel}) · apiFormat: ${cfg.apiFormat}`,
     `model: ${cfg.model}`,
     `baseURL: ${cfg.baseURL}`,
     `apiKey: ${cfg.apiKey ? `${maskKey(cfg.apiKey)} (from ${cfg.apiKeySource})` : 'MISSING — set EGO_API_KEY / DEEPSEEK_API_KEY or ~/.ego/config.json'}`,
@@ -308,7 +316,7 @@ async function runDoctor(cfg, opts) {
   const started = Date.now();
   try {
     const res = await callLLM({
-      config: { ...cfg, maxTokens: 8, temperature: 0 },
+      config: { ...cfg, maxTokens: 64, temperature: 0 },
       messages: [{ role: 'user', content: 'Reply with exactly: OK' }],
       tools: null,
     });

@@ -7,6 +7,15 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 
+// Keep in sync with PROVIDERS in ../src/providers.mjs
+const PROVIDERS = {
+  deepseek: { label: 'DeepSeek', apiFormat: 'openai', baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-flash', keyEnv: 'DEEPSEEK_API_KEY' },
+  openai: { label: 'OpenAI', apiFormat: 'openai', baseURL: 'https://api.openai.com/v1', model: 'gpt-4.1', keyEnv: 'OPENAI_API_KEY' },
+  anthropic: { label: 'Anthropic Claude', apiFormat: 'anthropic', baseURL: 'https://api.anthropic.com', model: 'claude-sonnet-5-6', keyEnv: 'ANTHROPIC_API_KEY' },
+  openrouter: { label: 'OpenRouter', apiFormat: 'openai', baseURL: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1', keyEnv: 'OPENROUTER_API_KEY' },
+  custom: { label: '自定义 / 其他兼容接口', apiFormat: 'openai', baseURL: '', model: '', keyEnv: 'OPENAI_API_KEY' },
+};
+
 function egoBinPath() {
   return app.isPackaged
     ? path.join(process.resourcesPath, 'ego-core', 'bin', 'ego.mjs')
@@ -50,10 +59,30 @@ function loadSettings() {
   } catch {}
   if (!saved || typeof saved !== 'object') saved = {};
   const env = process.env;
+  const wanted = String(saved.provider || env.EGO_PROVIDER || egoCfg.provider || 'deepseek').trim().toLowerCase();
+  const provider = PROVIDERS[wanted] ? wanted : 'deepseek';
+  const preset = PROVIDERS[provider];
+  const apiFormat = String(saved.apiFormat || env.EGO_API_FORMAT || egoCfg.apiFormat || preset.apiFormat || 'openai').trim().toLowerCase();
+  const baseURL = String(saved.baseURL || env.EGO_BASE_URL || egoCfg.baseURL || preset.baseURL || '').trim().replace(/\/+$/, '');
+  const model = String(saved.model || env.EGO_MODEL || egoCfg.model || preset.model || '').trim();
+  const apiKey = saved.apiKey || env.EGO_API_KEY || env[preset.keyEnv] || egoCfg.apiKey || '';
+  const apiKeySource = saved.apiKey
+    ? 'saved'
+    : env.EGO_API_KEY
+      ? 'EGO_API_KEY'
+      : env[preset.keyEnv]
+        ? preset.keyEnv
+        : egoCfg.apiKey
+          ? '~/.ego/config.json'
+          : 'none';
   return {
-    model: saved.model || env.EGO_MODEL || egoCfg.model || 'deepseek-flash',
-    baseURL: saved.baseURL || env.EGO_BASE_URL || egoCfg.baseURL || 'https://api.deepseek.com/v1',
-    apiKey: saved.apiKey || env.EGO_API_KEY || env.DEEPSEEK_API_KEY || egoCfg.apiKey || '',
+    provider,
+    providerLabel: preset.label,
+    apiFormat: ['openai', 'anthropic'].includes(apiFormat) ? apiFormat : preset.apiFormat,
+    model,
+    baseURL,
+    apiKey,
+    apiKeySource,
     workspace: saved.workspace || process.env.EGO_UI_WORKSPACE || '',
     sessionDir: saved.sessionDir || env.EGO_SESSION_DIR || egoCfg.sessionDir || path.join(os.homedir(), '.ego', 'sessions'),
     maxTurns: saved.maxTurns || Number(env.EGO_MAX_TURNS) || 60,
@@ -70,10 +99,22 @@ function maskKey(key) {
 function publicSettings() {
   const s = loadSettings();
   return {
+    provider: s.provider,
+    providerLabel: s.providerLabel,
+    apiFormat: s.apiFormat,
+    providers: Object.entries(PROVIDERS).map(([id, p]) => ({
+      id,
+      label: p.label,
+      apiFormat: p.apiFormat,
+      baseURL: p.baseURL,
+      model: p.model,
+      keyEnv: p.keyEnv,
+    })),
     model: s.model,
     baseURL: s.baseURL,
     apiKeyMasked: maskKey(s.apiKey),
     apiKeySet: Boolean(s.apiKey),
+    apiKeySource: s.apiKeySource,
     workspace: s.workspace,
     sessionDir: s.sessionDir,
     home: os.homedir(),
@@ -85,20 +126,34 @@ function publicSettings() {
 
 function saveSettingsPatch(patch, { restartAgent = true } = {}) {
   const cur = loadSettings();
+  let rawSaved = {};
+  try {
+    rawSaved = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
+  } catch {}
+  const savedKey = rawSaved && typeof rawSaved.apiKey === 'string' ? rawSaved.apiKey : '';
+  const wantedProvider = patch.provider !== undefined ? String(patch.provider).trim().toLowerCase() : cur.provider;
+  const wantedFormat = patch.apiFormat !== undefined ? String(patch.apiFormat).trim().toLowerCase() : cur.apiFormat;
   const next = {
+    provider: PROVIDERS[wantedProvider] ? wantedProvider : cur.provider,
+    apiFormat: ['openai', 'anthropic'].includes(wantedFormat) ? wantedFormat : cur.apiFormat,
     model: patch.model !== undefined && String(patch.model).trim() ? String(patch.model).trim() : cur.model,
     baseURL:
       patch.baseURL !== undefined && String(patch.baseURL).trim()
         ? String(patch.baseURL).trim().replace(/\/+$/, '')
         : cur.baseURL,
-    apiKey:
-      patch.apiKey !== undefined && String(patch.apiKey).trim() ? String(patch.apiKey).trim() : cur.apiKey,
+    // Only persist keys the user explicitly entered; env-resolved keys are not copied to disk.
+    // Passing apiKey: "" clears the saved key (used when switching providers without a new key).
+    apiKey: patch.apiKey !== undefined ? String(patch.apiKey).trim() : savedKey,
     workspace: patch.workspace !== undefined ? String(patch.workspace) : cur.workspace,
   };
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
   const connChanged =
-    next.model !== cur.model || next.baseURL !== cur.baseURL || next.apiKey !== cur.apiKey;
+    next.provider !== cur.provider ||
+    next.apiFormat !== cur.apiFormat ||
+    next.model !== cur.model ||
+    next.baseURL !== cur.baseURL ||
+    next.apiKey !== cur.apiKey;
   if (restartAgent && connChanged) stopAgentServer();
   return publicSettings();
 }
@@ -114,6 +169,8 @@ function sendToUI(channel, payload) {
 function agentEnv(settings) {
   const env = {
     ...process.env,
+    EGO_PROVIDER: settings.provider,
+    EGO_API_FORMAT: settings.apiFormat,
     EGO_MODEL: settings.model,
     EGO_BASE_URL: settings.baseURL,
     EGO_SESSION_DIR: settings.sessionDir,

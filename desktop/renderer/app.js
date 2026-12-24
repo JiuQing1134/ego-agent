@@ -159,6 +159,7 @@
       stWs: $('st-ws'), stFiles: $('st-files'), stDot: $('st-dot'), stServer: $('st-server'),
       stModel: $('st-model'), stTokens: $('st-tokens'), stCache: $('st-cache'), stSession: $('st-session'),
       settingsModal: $('settings-modal'), settingsClose: $('settings-close'),
+      setProvider: $('set-provider'), setApiFormat: $('set-apiformat'),
       setModel: $('set-model'), setBaseurl: $('set-baseurl'), setApikey: $('set-apikey'),
       setKeyHint: $('set-key-hint'), setNote: $('set-note'),
       cliInfo: $('cli-info'), btnCli: $('btn-cli'),
@@ -174,6 +175,7 @@
     } catch (e) {
       toast('读取设置失败: ' + e.message);
     }
+    populateProviderSelect();
 
     EgoEditor.init({
       parent: els.editorContainer,
@@ -259,6 +261,7 @@
     els.settingsClose.addEventListener('click', closeSettings);
     els.settingsCancel.addEventListener('click', closeSettings);
     els.settingsSave.addEventListener('click', saveSettings);
+    els.setProvider.addEventListener('change', onProviderChange);
     els.btnCli.addEventListener('click', toggleCli);
     els.settingsModal.addEventListener('mousedown', (e) => {
       if (e.target === els.settingsModal) closeSettings();
@@ -1054,14 +1057,54 @@
     els.setNote.textContent = `会话目录: ${s.sessionDir || '~/.ego/sessions'} · 配置文件保存在本机应用数据目录，API Key 不会写入会话日志。`;
   }
 
+  function populateProviderSelect() {
+    const list = (state.settings && state.settings.providers) || [];
+    if (list.length === 0) {
+      els.setProvider.innerHTML =
+        '<option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic Claude</option><option value="openrouter">OpenRouter</option><option value="custom">自定义 / 其他兼容接口</option>';
+    } else {
+      els.setProvider.innerHTML = list
+        .map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`)
+        .join('');
+    }
+  }
+
+  function presetOf(id) {
+    const list = (state.settings && state.settings.providers) || [];
+    return list.find((p) => p.id === id) || null;
+  }
+
+  function updateKeyHint() {
+    const s = state.settings || {};
+    const id = els.setProvider.value;
+    const preset = presetOf(id);
+    const envName = preset && preset.keyEnv ? preset.keyEnv : 'EGO_API_KEY';
+    if (s.provider && id && id !== s.provider) {
+      els.setKeyHint.textContent = `已切换服务商：请填写新服务商的 API Key（留空会清除旧 Key${s.apiKeySet ? `，当前为 ${s.apiKeyMasked}` : ''}）。也可用环境变量 ${envName}。`;
+    } else if (s.apiKeySet) {
+      els.setKeyHint.textContent = `当前已保存 (${s.apiKeyMasked})，留空则保持不变。也可用环境变量 ${envName}。`;
+    } else {
+      els.setKeyHint.textContent = `当前未配置 API Key；填写后保存，或设置环境变量 ${envName}。`;
+    }
+  }
+
+  function onProviderChange() {
+    const preset = presetOf(els.setProvider.value);
+    if (!preset) return;
+    els.setApiFormat.value = preset.apiFormat || 'openai';
+    els.setBaseurl.value = preset.baseURL || '';
+    els.setModel.value = preset.model || '';
+    updateKeyHint();
+  }
+
   function openSettings() {
     const s = state.settings || {};
-    els.setModel.value = s.model || 'deepseek-flash';
-    els.setBaseurl.value = s.baseURL || 'https://api.deepseek.com/v1';
+    els.setProvider.value = s.provider || 'deepseek';
+    els.setApiFormat.value = s.apiFormat || 'openai';
+    els.setModel.value = s.model || '';
+    els.setBaseurl.value = s.baseURL || '';
     els.setApikey.value = '';
-    els.setKeyHint.textContent = s.apiKeySet
-      ? `当前已保存 (${s.apiKeyMasked})，留空则保持不变。`
-      : '当前未配置 API Key。也可使用环境变量 EGO_API_KEY / DEEPSEEK_API_KEY。';
+    updateKeyHint();
     updateSettingsUI();
     refreshCliStatus();
     els.settingsModal.classList.remove('hidden');
@@ -1119,12 +1162,17 @@
   }
 
   async function saveSettings() {
+    const before = state.settings || {};
+    const provider = els.setProvider.value;
     const patch = {
+      provider,
+      apiFormat: els.setApiFormat.value,
       model: els.setModel.value.trim(),
       baseURL: els.setBaseurl.value.trim(),
     };
     const key = els.setApikey.value.trim();
     if (key) patch.apiKey = key;
+    else if (before.provider && provider !== before.provider) patch.apiKey = '';
     try {
       state.settings = await api.saveSettings(patch);
       updateSettingsUI();
@@ -1145,7 +1193,9 @@
     els.stWs.innerHTML = ico('folder') + `<span>${esc(ws || '未打开文件夹')}</span>`;
     els.stWs.title = ws || '点击打开文件夹';
     const s = state.settings || {};
-    els.stModel.textContent = s.model || 'deepseek-flash';
+    const providerLabel = s.providerLabel || s.provider || 'DeepSeek';
+    els.stModel.textContent = `${providerLabel} · ${s.model || ''}`;
+    els.stModel.title = `${s.baseURL || ''} (${s.apiFormat || 'openai'})`;
 
     const st = state.stats;
     if (st) {

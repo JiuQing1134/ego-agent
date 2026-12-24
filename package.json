@@ -7,7 +7,7 @@
     "ego": "./bin/ego.mjs"
   },
   "scripts": {
-    "test": "node --test tests/tools.test.mjs tests/loop.test.mjs tests/serve.test.mjs",
+    "test": "node --test tests/tools.test.mjs tests/loop.test.mjs tests/serve.test.mjs tests/anthropic.test.mjs tests/config.test.mjs",
     "doctor": "node bin/ego.mjs doctor",
     "build:exe": "node scripts/build-exe.mjs",
     "release": "node scripts/build-exe.mjs && npm --prefix desktop run dist && node scripts/build-cli-release.mjs"
