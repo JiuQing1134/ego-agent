@@ -1,0 +1,25 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('egoAPI', {
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  openFolder: () => ipcRenderer.invoke('dialog:openFolder'),
+  confirm: (opts) => ipcRenderer.invoke('dialog:confirm', opts),
+  readDir: (dir) => ipcRenderer.invoke('fs:readDir', dir),
+  readFile: (filePath) => ipcRenderer.invoke('fs:readFile', filePath),
+  writeFile: (filePath, content) => ipcRenderer.invoke('fs:writeFile', { filePath, content }),
+  search: (opts) => ipcRenderer.invoke('fs:search', opts),
+  listSessions: () => ipcRenderer.invoke('session:list'),
+  readSession: (file) => ipcRenderer.invoke('session:read', file),
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  cliStatus: () => ipcRenderer.invoke('cli:status'),
+  cliInstall: () => ipcRenderer.invoke('cli:install'),
+  cliUninstall: () => ipcRenderer.invoke('cli:uninstall'),
+  sendChat: (payload) => ipcRenderer.invoke('agent:send', payload),
+  cancelChat: (sessionId) => ipcRenderer.invoke('agent:cancel', { sessionId }),
+  onAgentEvent: (cb) => ipcRenderer.on('agent:event', (_e, msg) => cb(msg)),
+  onAgentResult: (cb) => ipcRenderer.on('agent:result', (_e, msg) => cb(msg)),
+  onAgentStatus: (cb) => ipcRenderer.on('agent:status', (_e, msg) => cb(msg)),
+  onAgentError: (cb) => ipcRenderer.on('agent:error', (_e, msg) => cb(msg)),
+  onAgentLog: (cb) => ipcRenderer.on('agent:log', (_e, text) => cb(text)),
+});

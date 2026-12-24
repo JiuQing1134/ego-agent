@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'" />
+  <title>ego</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-files" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8l2.4 1.6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.5 3h11v7.5H8l-3 2.5v-2.5H2.5z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.8 4h4.2l1.4 1.6h6.8v7.2H1.8z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16"><path d="M2 8l12-5.2-4.2 5.2 4.2 5.2z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.2"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 16 16"><path d="M2.5 4l4 4-4 4M8 12.5h5.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5"/><path d="M13 2.5v2.8h-2.8"/></symbol>
+    <symbol id="i-back" viewBox="0 0 16 16"><path d="M10 3l-5 5 5 5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.5l1.7 4.3L14 7.5l-4.3 1.7L8 13.5 6.3 9.2 2 7.5l4.3-1.7z"/></symbol>
+  </svg>
+
+  <div id="titlebar">
+    <div class="tb-left">
+      <div class="tb-logo"><svg class="icon"><use href="#i-spark"/></svg><span>ego</span></div>
+      <button class="tb-menu-btn" id="tb-open" title="打开文件夹 (Ctrl+O)">文件</button>
+      <button class="tb-menu-btn" id="tb-newchat" title="新会话">新会话</button>
+      <button class="tb-menu-btn" id="tb-settings" title="设置 (Ctrl+,)">设置</button>
+    </div>
+    <div class="tb-center" id="tb-title">ego — 编码智能体客户端</div>
+    <div class="tb-right">
+      <button class="tb-icon-btn" id="btn-toggle-sidebar" title="显示/隐藏侧边栏 (Ctrl+B)"><svg class="icon"><use href="#i-files"/></svg></button>
+      <button class="tb-icon-btn" id="btn-toggle-chat" title="显示/隐藏对话面板"><svg class="icon"><use href="#i-chat"/></svg></button>
+    </div>
+  </div>
+
+  <div id="body">
+    <div id="activitybar">
+      <div class="ab-top">
+        <button class="ab-btn active" data-view="explorer" title="资源管理器"><svg class="icon"><use href="#i-files"/></svg></button>
+        <button class="ab-btn" data-view="search" title="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
+        <button class="ab-btn" data-view="sessions" title="会话历史"><svg class="icon"><use href="#i-history"/></svg></button>
+        <button class="ab-btn" id="ab-chat" title="聚焦对话输入"><svg class="icon"><use href="#i-chat"/></svg></button>
+      </div>
+      <div class="ab-bottom">
+        <button class="ab-btn" id="ab-settings" title="设置"><svg class="icon"><use href="#i-gear"/></svg></button>
+      </div>
+    </div>
+
+    <div id="sidebar">
+      <div class="side-header">
+        <span id="side-title">资源管理器</span>
+        <button class="side-action" id="side-refresh" title="刷新"><svg class="icon"><use href="#i-refresh"/></svg></button>
+      </div>
+      <div id="panel-explorer" class="side-panel">
+        <div id="tree"></div>
+      </div>
+      <div id="panel-search" class="side-panel hidden">
+        <div class="search-box">
+          <input id="search-input" type="text" placeholder="在工作区中搜索…" spellcheck="false" />
+          <div class="search-opts">
+            <button id="opt-case" class="opt-btn" title="区分大小写">Aa</button>
+            <button id="opt-regex" class="opt-btn" title="使用正则">.*</button>
+            <span id="search-summary"></span>
+          </div>
+        </div>
+        <div id="search-results"></div>
+      </div>
+      <div id="panel-sessions" class="side-panel hidden">
+        <div id="sessions-list"></div>
+      </div>
+    </div>
+
+    <div id="main">
+      <div id="tabs"></div>
+      <div id="editor-area">
+        <div id="welcome">
+          <div class="welcome-logo"><svg class="icon"><use href="#i-spark"/></svg></div>
+          <div class="welcome-title">ego</div>
+          <div class="welcome-sub">DeepSeek 专用 coding agent · VS Code 风格桌面客户端</div>
+          <div class="welcome-actions">
+            <button class="wbtn primary" id="w-open"><svg class="icon"><use href="#i-folder"/></svg><span>打开文件夹</span><kbd>Ctrl+O</kbd></button>
+            <button class="wbtn" id="w-newchat"><svg class="icon"><use href="#i-plus"/></svg><span>开始新会话</span></button>
+            <button class="wbtn" id="w-settings"><svg class="icon"><use href="#i-gear"/></svg><span>配置模型与 API Key</span><kbd>Ctrl+,</kbd></button>
+          </div>
+          <div class="welcome-tips">
+            <div><b>右侧</b> 输入任务，agent 会直接读写工作区文件并运行命令</div>
+            <div><b>实时校验</b> 改完代码没跑验证时，验证闸门会要求模型先验证</div>
+            <div><b>稳定前缀</b> 状态栏显示 token 与缓存命中率，长会话更省成本</div>
+          </div>
+        </div>
+        <div id="editor-container" class="hidden"></div>
+      </div>
+    </div>
+
+    <div id="chatpanel">
+      <div class="chat-header">
+        <div class="chat-title"><svg class="icon"><use href="#i-chat"/></svg><span>AGENT 对话</span></div>
+        <div class="chat-head-actions">
+          <span class="chat-status" id="chat-status">待命</span>
+          <button class="chat-icon-btn" id="btn-newchat" title="新会话"><svg class="icon"><use href="#i-plus"/></svg></button>
+        </div>
+      </div>
+      <div id="history-banner" class="hidden">
+        <span id="history-info">历史会话</span>
+        <button id="btn-back-history">返回当前会话</button>
+      </div>
+      <div id="messages"></div>
+      <div id="history-messages" class="hidden"></div>
+      <div id="composer">
+        <textarea id="composer-input" rows="2" placeholder="描述任务，Enter 发送，Shift+Enter 换行…" spellcheck="false"></textarea>
+        <div class="composer-foot">
+          <span class="composer-hint" id="composer-hint">Enter 发送 · Shift+Enter 换行</span>
+          <div class="composer-btns">
+            <button id="btn-stop" class="cbtn stop hidden" title="停止"><svg class="icon"><use href="#i-stop"/></svg></button>
+            <button id="btn-send" class="cbtn send" title="发送"><svg class="icon"><use href="#i-send"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <div class="sb-left">
+      <span class="sb-item sb-workspace" id="st-ws" title="">$(workspace)</span>
+      <span class="sb-item" id="st-files"></span>
+    </div>
+    <div class="sb-right">
+      <span class="sb-item"><span class="dot idle" id="st-dot"></span><span id="st-server">Agent 待命</span></span>
+      <span class="sb-item" id="st-model">deepseek-flash</span>
+      <span class="sb-item" id="st-tokens">↑0 ↓0</span>
+      <span class="sb-item" id="st-cache">缓存命中 —</span>
+      <span class="sb-item" id="st-session">新会话</span>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>设置</span>
+        <button class="modal-close" id="settings-close"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>模型</span>
+          <input id="set-model" type="text" placeholder="deepseek-flash" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>API Base URL</span>
+          <input id="set-baseurl" type="text" placeholder="https://api.deepseek.com/v1" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>API Key</span>
+          <input id="set-apikey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off" />
+          <small id="set-key-hint">留空表示保持当前 Key 不变。</small>
+        </label>
+        <div class="settings-note" id="set-note"></div>
+        <div class="settings-divider"></div>
+        <div class="settings-section">
+          <div class="cli-row">
+            <div class="cli-info" id="cli-info">检测中…</div>
+            <button class="mbtn" id="btn-cli">安装 ego 命令</button>
+          </div>
+          <small class="settings-hint">把内置的 ego.exe 安装到 %LOCALAPPDATA%\Programs\ego\bin 并加入用户 PATH；重新打开终端后可直接运行 ego。</small>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="mbtn" id="settings-cancel">取消</button>
+        <button class="mbtn primary" id="settings-save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script src="editor.bundle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

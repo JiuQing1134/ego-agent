@@ -1,0 +1,77 @@
+{
+  "name": "ego-desktop",
+  "productName": "ego",
+  "version": "0.1.0",
+  "description": "ego desktop client — a VS Code-like IDE for the ego coding agent",
+  "author": "ego",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-renderer.mjs",
+    "prestart": "node scripts/build-renderer.mjs",
+    "start": "electron .",
+    "dist:stage": "node scripts/prepare-dist.mjs",
+    "dist": "node scripts/build-renderer.mjs && node scripts/prepare-dist.mjs && electron-builder --win nsis",
+    "postdist": "node -e \"require('node:fs').rmSync('build/stage',{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-rust": "^6.0.2",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "codemirror": "^6.0.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "build": {
+    "appId": "com.ego.agent",
+    "productName": "ego",
+    "copyright": "Copyright © 2026 ego",
+    "directories": {
+      "output": "../release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "renderer/index.html",
+      "renderer/styles.css",
+      "renderer/app.js",
+      "renderer/editor.bundle.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/stage/ego-core",
+        "to": "ego-core"
+      },
+      {
+        "from": "build/stage/cli/ego.exe",
+        "to": "cli/ego.exe"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ego",
+      "uninstallDisplayName": "ego desktop",
+      "artifactName": "ego-desktop-setup-${version}.${ext}"
+    }
+  }
+}

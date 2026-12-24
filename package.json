@@ -1,0 +1,23 @@
+{
+  "name": "ego-agent",
+  "version": "0.1.0",
+  "description": "ego: a minimal coding-agent harness tuned for DeepSeek models (narrow tools, strict validation, state files, verification gate, stable cache prefix)",
+  "type": "module",
+  "bin": {
+    "ego": "./bin/ego.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/tools.test.mjs tests/loop.test.mjs tests/serve.test.mjs",
+    "doctor": "node bin/ego.mjs doctor",
+    "build:exe": "node scripts/build-exe.mjs",
+    "release": "node scripts/build-exe.mjs && npm --prefix desktop run dist && node scripts/build-cli-release.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
+  }
+}
